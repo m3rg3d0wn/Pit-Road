@@ -125,3 +125,9 @@ If you enjoy **Pit Road** or **Pit Wall**, consider buying me a coffee on Ko-fi:
 ## License
 
 MIT — see [LICENSE](LICENSE).
+## Disclaimer & Terms of Use
+
+- **Unofficial Community Project:** This is a free, open-source, non-commercial hobbyist card and Blueprint for personal Home Assistant dashboards. It is **not** affiliated with, endorsed by, or sponsored by NASCAR, Goodyear, or ESPN. All artwork is original vector SVG; all trademarks, series names, team names, and driver names belong to their respective owners.
+- **No Data Hosting or Redistribution:** Pit Road renders entities locally from your Home Assistant instance and does not fetch, host, proxy, or redistribute any live telemetry, audio, or video.
+- **Third-Party Feed Terms:** Users are responsible for ensuring their chosen data provider (configured in `nascar-sensor`, a custom/licensed feed URL, or offline `Demo Mode`) complies with that provider's Terms of Use.
+- **No Warranty:** Provided "as is" under the MIT License; third-party data sources may change or stop working without notice.
