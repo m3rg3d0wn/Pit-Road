@@ -1,1 +1,360 @@
-# placeholder
+blueprint:
+  name: "Pit Road — NASCAR Race & Caution Lights"
+  description: >
+    Sync any RGB light, WLED strip, Hue Play bar, Govee light, or HyperHDR/Hyperion
+    TV backlight to live NASCAR Cup, Xfinity, or Craftsman Truck Series races via
+    the nascar_sensor HACS integration (m3rg3d0wn/nascar-sensor).
+    Reacts to Caution (Yellow), Red Flag (Red), White Flag / Final Lap (Bright White),
+    Green Flag (5s Green), Lead Changes (new leader's car color), and Checkered Flag
+    (White -> Winner's car color), then automatically restores your lights or resumes
+    TV capture. Works in real time and with nascar_sensor's built-in Demo Mode!
+  domain: automation
+  author: pit-road-card
+  input:
+    target_lights:
+      name: Race Lights / TV Backlight
+      description: One or more RGB light entities (TV backlight, WLED strip, Hue, Govee, etc.).
+      selector:
+        entity:
+          domain: light
+          multiple: true
+
+    tv_guard_entity:
+      name: TV Power Guard (Optional)
+      description: >
+        Optional media_player, binary_sensor, switch, or input_boolean that must be ON
+        (or not off/standby) for race lights to trigger. Leave blank to run whenever a race
+        or Demo Mode is active.
+      default: ""
+      selector:
+        entity:
+          domain:
+            - binary_sensor
+            - media_player
+            - switch
+            - input_boolean
+
+    enable_toggle:
+      name: Master Enable Toggle (Optional)
+      description: >
+        Optional input_boolean to turn TV Backlight / Race Lights on or off right from
+        your Pit Road card (wire the same entity to lights.toggle in pit-road-card YAML).
+      default: ""
+      selector:
+        entity:
+          domain: input_boolean
+
+    brightness_pct:
+      name: Light Brightness (%)
+      default: 100
+      selector:
+        number:
+          min: 10
+          max: 100
+          step: 5
+          unit_of_measurement: "%"
+
+    idle_mode:
+      name: Return-to-Normal Behavior
+      description: >
+        Choose "restore" to snapshot & restore normal RGB lights, or "effect" to resume
+        a TV backlight capture effect (e.g. "USB Capture" on HyperHDR/Hyperion).
+      default: restore
+      selector:
+        select:
+          options:
+            - label: Restore previous light state (WLED / Hue / Govee / RGB)
+              value: restore
+            - label: Resume TV capture effect (HyperHDR / Hyperion)
+              value: effect
+
+    capture_effect:
+      name: TV Capture Effect Name (HyperHDR / Hyperion only)
+      description: Effect name to restore when idle_mode is "Resume TV capture effect".
+      default: USB Capture
+      selector:
+        text: {}
+
+    solid_effect:
+      name: Solid Color Effect Name (Optional)
+      description: >
+        Optional effect name when setting solid flag colors (e.g. "Solid" for HyperHDR/WLED).
+        Leave blank for standard RGB lights (Hue, Zigbee, LIFX, etc.).
+      default: ""
+      selector:
+        text: {}
+
+    enable_flags:
+      name: Track Flags (Green / Caution Yellow / Red / White Final Lap)
+      default: true
+      selector:
+        boolean: {}
+
+    enable_lead_change:
+      name: Lead Change Flash (New Leader's Car Color under Green)
+      default: true
+      selector:
+        boolean: {}
+
+    enable_checkered:
+      name: Checkered Flag Celebration (White -> Winner's Car Color)
+      default: true
+      selector:
+        boolean: {}
+
+    flag_status_sensor:
+      name: NASCAR Flag Status Sensor
+      description: Use nascar_cup_flag_status, nascar_xfinity_flag_status, or nascar_truck_flag_status.
+      default: sensor.nascar_cup_flag_status
+      selector:
+        entity:
+          domain: sensor
+
+    session_status_sensor:
+      name: NASCAR Session Status Sensor
+      description: Use nascar_cup_session_status, nascar_xfinity_session_status, or nascar_truck_session_status.
+      default: sensor.nascar_cup_session_status
+      selector:
+        entity:
+          domain: sensor
+
+    p1_sensor:
+      name: NASCAR Leader (P1) Sensor
+      description: Use nascar_cup_top_three_p1, nascar_xfinity_top_three_p1, or nascar_truck_top_three_p1.
+      default: sensor.nascar_cup_top_three_p1
+      selector:
+        entity:
+          domain: sensor
+
+mode: restart
+max_exceeded: silent
+
+variables:
+  lights: !input target_lights
+  tv_guard: !input tv_guard_entity
+  en_toggle: !input enable_toggle
+  bri: !input brightness_pct
+  idle_mode: !input idle_mode
+  capture_fx: !input capture_effect
+  solid_fx: !input solid_effect
+  do_flags: !input enable_flags
+  do_lead: !input enable_lead_change
+  do_finish: !input enable_checkered
+  flag_ent: !input flag_status_sensor
+  p1_ent: !input p1_sensor
+  leader_rgb: >-
+    {% set c = state_attr(p1_ent, 'color_rgb') %}
+    {{ c if (c is sequence and c | length == 3) else [255, 212, 0] }}
+
+triggers:
+  - trigger: state
+    entity_id: !input flag_status_sensor
+    id: flag
+  - trigger: state
+    entity_id: !input p1_sensor
+    attribute: vehicle_number
+    id: lead_change
+  - trigger: state
+    entity_id: !input session_status_sensor
+    to:
+      - "live"
+      - "pre"
+    id: session_begin
+  - trigger: state
+    entity_id: !input session_status_sensor
+    to:
+      - "idle"
+    for: "00:00:25"
+    id: session_end
+
+conditions:
+  - condition: template
+    value_template: >-
+      {{ en_toggle == '' or is_state(en_toggle, 'on') }}
+  - condition: template
+    value_template: >-
+      {{ tv_guard == '' or states(tv_guard) not in ['off', 'standby', 'unavailable', 'unknown'] }}
+
+actions:
+  - choose:
+      # Snapshot lights before the race begins (for "restore" mode)
+      - conditions:
+          - condition: trigger
+            id: session_begin
+          - condition: template
+            value_template: "{{ idle_mode == 'restore' }}"
+        sequence:
+          - action: scene.create
+            data:
+              scene_id: pit_road_lights_snapshot
+              snapshot_entities: "{{ lights }}"
+
+      # Restore lights when the race ends / returns to idle
+      - conditions:
+          - condition: trigger
+            id: session_end
+        sequence:
+          - choose:
+              - conditions:
+                  - condition: template
+                    value_template: "{{ idle_mode == 'effect' }}"
+                sequence:
+                  - action: light.turn_on
+                    target:
+                      entity_id: "{{ lights }}"
+                    data:
+                      effect: "{{ capture_fx }}"
+                      brightness_pct: "{{ bri }}"
+            default:
+              - action: scene.turn_on
+                continue_on_error: true
+                target:
+                  entity_id: scene.pit_road_lights_snapshot
+
+      # Track Flags (Caution Yellow / Red / White Final Lap / Green / Checkered)
+      - conditions:
+          - condition: trigger
+            id: flag
+        sequence:
+          - choose:
+              # Caution (Yellow) -> Solid Yellow until cleared
+              - conditions:
+                  - condition: template
+                    value_template: "{{ do_flags and states(flag_ent) == 'YELLOW' }}"
+                sequence:
+                  - action: light.turn_on
+                    target:
+                      entity_id: "{{ lights }}"
+                    data: >-
+                      {{ {'rgb_color': [255, 210, 0], 'brightness_pct': bri}
+                         | combine({'effect': solid_fx} if solid_fx else {}) }}
+
+              # Red Flag -> Solid Red until cleared
+              - conditions:
+                  - condition: template
+                    value_template: "{{ do_flags and states(flag_ent) == 'RED' }}"
+                sequence:
+                  - action: light.turn_on
+                    target:
+                      entity_id: "{{ lights }}"
+                    data: >-
+                      {{ {'rgb_color': [255, 0, 0], 'brightness_pct': bri}
+                         | combine({'effect': solid_fx} if solid_fx else {}) }}
+
+              # White Flag (Final Lap!) -> Solid Bright White
+              - conditions:
+                  - condition: template
+                    value_template: "{{ do_flags and states(flag_ent) == 'WHITE' }}"
+                sequence:
+                  - action: light.turn_on
+                    target:
+                      entity_id: "{{ lights }}"
+                    data: >-
+                      {{ {'rgb_color': [255, 255, 255], 'brightness_pct': bri}
+                         | combine({'effect': solid_fx} if solid_fx else {}) }}
+
+              # Green Flag -> 5s Green then return to normal / TV capture
+              - conditions:
+                  - condition: template
+                    value_template: "{{ do_flags and states(flag_ent) == 'GREEN' }}"
+                sequence:
+                  - action: light.turn_on
+                    target:
+                      entity_id: "{{ lights }}"
+                    data: >-
+                      {{ {'rgb_color': [0, 255, 60], 'brightness_pct': bri}
+                         | combine({'effect': solid_fx} if solid_fx else {}) }}
+                  - delay: "00:00:05"
+                  - choose:
+                      - conditions:
+                          - condition: template
+                            value_template: "{{ idle_mode == 'effect' }}"
+                        sequence:
+                          - action: light.turn_on
+                            target:
+                              entity_id: "{{ lights }}"
+                            data:
+                              effect: "{{ capture_fx }}"
+                              brightness_pct: "{{ bri }}"
+                    default:
+                      - action: scene.turn_on
+                        continue_on_error: true
+                        target:
+                          entity_id: scene.pit_road_lights_snapshot
+
+              # Checkered Flag -> 3s White -> 20s Winner's Car Color -> restore
+              - conditions:
+                  - condition: template
+                    value_template: "{{ do_finish and states(flag_ent) == 'CHECKERED' }}"
+                sequence:
+                  - action: light.turn_on
+                    target:
+                      entity_id: "{{ lights }}"
+                    data: >-
+                      {{ {'rgb_color': [255, 255, 255], 'brightness_pct': bri}
+                         | combine({'effect': solid_fx} if solid_fx else {}) }}
+                  - delay: "00:00:03"
+                  - action: light.turn_on
+                    target:
+                      entity_id: "{{ lights }}"
+                    data: >-
+                      {{ {'rgb_color': leader_rgb, 'brightness_pct': bri}
+                         | combine({'effect': solid_fx} if solid_fx else {}) }}
+                  - delay: "00:00:20"
+                  - choose:
+                      - conditions:
+                          - condition: template
+                            value_template: "{{ idle_mode == 'effect' }}"
+                        sequence:
+                          - action: light.turn_on
+                            target:
+                              entity_id: "{{ lights }}"
+                            data:
+                              effect: "{{ capture_fx }}"
+                              brightness_pct: "{{ bri }}"
+                    default:
+                      - action: scene.turn_on
+                        continue_on_error: true
+                        target:
+                          entity_id: scene.pit_road_lights_snapshot
+
+      # Lead Change under Green -> 5s in the new leader's car color
+      - conditions:
+          - condition: trigger
+            id: lead_change
+          - condition: template
+            value_template: >-
+              {{ do_lead
+                 and states(flag_ent) == 'GREEN'
+                 and trigger.from_state is not none
+                 and trigger.from_state.attributes.vehicle_number is not none
+                 and trigger.to_state.attributes.vehicle_number is not none
+                 and trigger.from_state.attributes.vehicle_number != trigger.to_state.attributes.vehicle_number }}
+        sequence:
+          - action: light.turn_on
+            target:
+              entity_id: "{{ lights }}"
+            data: >-
+              {{ {'rgb_color': leader_rgb, 'brightness_pct': bri}
+                 | combine({'effect': solid_fx} if solid_fx else {}) }}
+          - delay: "00:00:05"
+          - if:
+              - condition: template
+                value_template: "{{ states(flag_ent) == 'GREEN' }}"
+            then:
+              - choose:
+                  - conditions:
+                      - condition: template
+                        value_template: "{{ idle_mode == 'effect' }}"
+                    sequence:
+                      - action: light.turn_on
+                        target:
+                          entity_id: "{{ lights }}"
+                        data:
+                          effect: "{{ capture_fx }}"
+                          brightness_pct: "{{ bri }}"
+                default:
+                  - action: scene.turn_on
+                    continue_on_error: true
+                    target:
+                      entity_id: scene.pit_road_lights_snapshot
