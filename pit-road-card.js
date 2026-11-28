@@ -1,18 +1,19 @@
-/* pit-road-card v1.0.0
+/* pit-road-card v1.1.0
  * An illustrated NASCAR dashboard card for Home Assistant (sibling to Pit Wall F1):
- * a floodlit speedway scene with Next Gen stock cars (Goodyear Eagle sidewalls),
- * a flashing Pace Car under yellow caution, an elevated Starter Flagstand waving
- * live track flags (Green, Caution, Red, White, Checkered), scoring pylon tower,
- * scrolling LED ticker, stage tracker, Playoff Cutline standings, built-in Demo Mode
- * controls, configurable TV live delay, optional Race Lights / TV Backlight pill,
- * and a customizable Race-Week Spoiler Shield.
+ * a floodlit speedway scene with Next Gen stock cars (Goodyear Eagle sidewalls)
+ * racing counter-clockwise (right-to-left frontstretch view), a flashing Pace Car
+ * under yellow caution, an elevated Starter Flagstand waving live track flags
+ * (Green, Caution, Red, White, Checkered), scoring pylon tower, scrolling LED
+ * ticker, stage tracker, Playoff Cutline standings, built-in Demo Mode controls,
+ * configurable TV live delay, optional Race Lights / TV Backlight pill, and a
+ * customizable Race-Week Spoiler Shield.
  *
  * Supports NASCAR Cup Series, Xfinity Series, and Craftsman Truck Series via the
  * nascar_sensor HACS integration (m3rg3d0wn/nascar-sensor), including automatic
  * multi-series header switching when multiple series are installed.
  * All artwork is original and drawn in code as SVG.
  */
-const PRC_VERSION = '1.0.0';
+const PRC_VERSION = '1.1.0';
 const PRC_REVEAL_KEY = 'prc_revealed_rounds_v1';
 const PRC_SHIELD_KEY = 'prc_shield_enabled_v1';
 const PRC_DELAY_KEY = 'prc_shield_hours_v1';
@@ -45,14 +46,14 @@ const rng = (seed) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296;
 
 const shortRace = (n) => String(n || '').replace(/\s*\(Demo\)\s*/i, '').trim();
 
-/* ---------- art: Next Gen NASCAR Stock Car (side view, facing right, ~166 wide) ---------- */
+/* ---------- art: Next Gen NASCAR Stock Car (side view, facing LEFT for counter-clockwise frontstretch, ~166 wide) ---------- */
 function stockCarArt(c, num, accent, opts = {}) {
   const body = c || '#007AC2';
   const dark = shade(body, -0.42);
   const lite = shade(body, 0.34);
   const stripe = accent || lite;
   const tyreRing = opts.stealth ? '#6B7082' : '#FFD400'; // Goodyear Eagle yellow sidewalls
-  // Safari-safe nested <g transform><g class="whl"> so spin never overrides translate
+  // Safari-safe nested <g transform><g class="whl"> outside the horizontal flip so spin rolls counter-clockwise cleanly
   const wheel = (x) => `<g transform="translate(${x} -14.5)"><g class="whl">` +
     `<circle r="14.5" fill="#131419"/>` +
     `<circle r="12.2" fill="none" stroke="#252832" stroke-width="2"/>` +
@@ -62,46 +63,50 @@ function stockCarArt(c, num, accent, opts = {}) {
     `<circle r="2.3" fill="${opts.stealth ? '#666' : '#FFD400'}"/></g></g>`;
 
   return `<g class="car">
-    <ellipse cx="78" cy="2" rx="88" ry="4.8" fill="#000" opacity=".42"/>
-    <path d="M-6 -31 L1 -44 L7 -44 L5 -31 Z" fill="#1C1E26" stroke="#52586A" stroke-width="1"/>
-    <path d="M-4 -43 L6 -43" stroke="#9EA5B8" stroke-width="1.2" opacity=".7"/>
-    <path d="M2 -10 L0 -26 C2 -32 10 -34 22 -35 L42 -37 C52 -47 68 -50 92 -50 C106 -50 116 -44 128 -36 L154 -31 C160 -29 164 -23 164 -15 L164 -9 C164 -7 161 -6 157 -6 L6 -6 C2 -6 2 -8 2 -10 Z" fill="${body}"/>
-    <path d="M2 -9 L164 -9 L167 -6.5 L166 -5 L1 -5 Z" fill="#181A22"/>
-    <path d="M46 -46 C62 -49 86 -49 102 -46 L124 -36 L154 -30 L122 -33 L98 -44 C82 -46 62 -46 46 -44 Z" fill="${lite}" opacity=".38"/>
-    <path d="M4 -21 L159 -24 L161 -18 L3 -14 Z" fill="${stripe}" opacity="${opts.stealth ? '.22' : '.88'}"/>
-    <path d="M4 -15 L161 -18 L161 -14 L3 -11 Z" fill="${dark}" opacity=".75"/>
-    <path d="M48 -37 C56 -45 70 -47 92 -47 C104 -47 112 -42 122 -35 L50 -34 Z" fill="#12141B"/>
-    <path d="M107 -44 L121 -35 L116 -34 L103 -43 Z" fill="${stripe}" opacity=".85"/>
-    <path d="M68 -45 H94 M68 -41 H96 M68 -37 H97 M74 -46 V-35 M82 -46 V-35 M90 -46 V-35" stroke="#2D313E" stroke-width="1"/>
-    <rect x="76" y="-52" width="12" height="2.4" rx="1" fill="#1C1E26"/>
-    <path d="M153 -28 L162 -25 L163 -20 L152 -22 Z" fill="#E9EEF7" opacity=".88"/>
-    <path d="M159 -16 L164 -16 L164 -9 L159 -9 Z" fill="#101218"/>
-    <rect x="46" y="-9.5" width="12" height="3.2" rx="1" fill="#9DA3B5"/>
-    <path d="M14 -6 A17 17 0 0 1 48 -6 Z" fill="#101218"/>
-    <path d="M113 -6 A17 17 0 0 1 147 -6 Z" fill="#101218"/>
-    <text x="86" y="-17.5" font-size="16" font-weight="900" font-style="italic" fill="${opts.stealth ? '#C9CDD8' : ink(body)}" stroke="${opts.stealth ? 'none' : 'rgba(0,0,0,.45)'}" stroke-width=".8" text-anchor="middle" font-family="inherit">${esc(num)}</text>
-    ${wheel(31)}${wheel(130)}
+    <g transform="translate(166 0) scale(-1 1)">
+      <ellipse cx="78" cy="2" rx="88" ry="4.8" fill="#000" opacity=".42"/>
+      <path d="M-6 -31 L1 -44 L7 -44 L5 -31 Z" fill="#1C1E26" stroke="#52586A" stroke-width="1"/>
+      <path d="M-4 -43 L6 -43" stroke="#9EA5B8" stroke-width="1.2" opacity=".7"/>
+      <path d="M2 -10 L0 -26 C2 -32 10 -34 22 -35 L42 -37 C52 -47 68 -50 92 -50 C106 -50 116 -44 128 -36 L154 -31 C160 -29 164 -23 164 -15 L164 -9 C164 -7 161 -6 157 -6 L6 -6 C2 -6 2 -8 2 -10 Z" fill="${body}"/>
+      <path d="M2 -9 L164 -9 L167 -6.5 L166 -5 L1 -5 Z" fill="#181A22"/>
+      <path d="M46 -46 C62 -49 86 -49 102 -46 L124 -36 L154 -30 L122 -33 L98 -44 C82 -46 62 -46 46 -44 Z" fill="${lite}" opacity=".38"/>
+      <path d="M4 -21 L159 -24 L161 -18 L3 -14 Z" fill="${stripe}" opacity="${opts.stealth ? '.22' : '.88'}"/>
+      <path d="M4 -15 L161 -18 L161 -14 L3 -11 Z" fill="${dark}" opacity=".75"/>
+      <path d="M48 -37 C56 -45 70 -47 92 -47 C104 -47 112 -42 122 -35 L50 -34 Z" fill="#12141B"/>
+      <path d="M107 -44 L121 -35 L116 -34 L103 -43 Z" fill="${stripe}" opacity=".85"/>
+      <path d="M68 -45 H94 M68 -41 H96 M68 -37 H97 M74 -46 V-35 M82 -46 V-35 M90 -46 V-35" stroke="#2D313E" stroke-width="1"/>
+      <rect x="76" y="-52" width="12" height="2.4" rx="1" fill="#1C1E26"/>
+      <path d="M153 -28 L162 -25 L163 -20 L152 -22 Z" fill="#E9EEF7" opacity=".88"/>
+      <path d="M159 -16 L164 -16 L164 -9 L159 -9 Z" fill="#101218"/>
+      <rect x="46" y="-9.5" width="12" height="3.2" rx="1" fill="#9DA3B5"/>
+      <path d="M14 -6 A17 17 0 0 1 48 -6 Z" fill="#101218"/>
+      <path d="M113 -6 A17 17 0 0 1 147 -6 Z" fill="#101218"/>
+    </g>
+    <text x="80" y="-17.5" font-size="16" font-weight="900" font-style="italic" fill="${opts.stealth ? '#C9CDD8' : ink(body)}" stroke="${opts.stealth ? 'none' : 'rgba(0,0,0,.45)'}" stroke-width=".8" text-anchor="middle" font-family="inherit">${esc(num)}</text>
+    ${wheel(36)}${wheel(135)}
   </g>`;
 }
 
-/* ---------- art: NASCAR Pace Car (flashing amber/white strobes) ---------- */
+/* ---------- art: NASCAR Pace Car (facing LEFT, flashing amber/white strobes) ---------- */
 function paceCarArt() {
   const wheel = (x) => `<g transform="translate(${x} -14)"><g class="whl"><circle r="14" fill="#14151A"/><circle r="10" fill="none" stroke="#E2E5EC" stroke-width="1.6" stroke-dasharray="10 5"/><circle r="6.5" fill="#2A2E3A"/><path d="M-5.5 0H5.5M0-5.5V5.5" stroke="#6D7385" stroke-width="1.5"/></g></g>`;
   return `<g class="car">
-    <ellipse cx="78" cy="2" rx="84" ry="4.5" fill="#000" opacity=".4"/>
-    <path d="M4 -10 L2 -26 C4 -32 12 -34 24 -35 L44 -37 C54 -47 70 -50 94 -50 C108 -50 118 -44 130 -36 L154 -30 C160 -28 163 -22 163 -14 L163 -8 H4 Z" fill="#F2F4F8"/>
-    <path d="M4 -20 H163 V-14 H4 Z" fill="#E10600"/>
-    <path d="M4 -14 H163 V-10 H4 Z" fill="#007AC2"/>
-    <path d="M50 -37 C58 -45 72 -47 94 -47 C106 -47 114 -42 124 -35 L52 -34 Z" fill="#1E222D"/>
-    <rect x="70" y="-56" width="28" height="6" rx="2.5" fill="#222530"/>
-    <rect class="flash" x="71" y="-56.5" width="12" height="5.5" rx="2" fill="#FFD400"/>
-    <rect class="flash2" x="85" y="-56.5" width="12" height="5.5" rx="2" fill="#FFFFFF"/>
-    <text x="84" y="-22" font-size="8.5" font-weight="900" fill="#14161C" text-anchor="middle" letter-spacing=".5">PACE CAR</text>
-    ${wheel(32)}${wheel(130)}
+    <g transform="translate(166 0) scale(-1 1)">
+      <ellipse cx="78" cy="2" rx="84" ry="4.5" fill="#000" opacity=".4"/>
+      <path d="M4 -10 L2 -26 C4 -32 12 -34 24 -35 L44 -37 C54 -47 70 -50 94 -50 C108 -50 118 -44 130 -36 L154 -30 C160 -28 163 -22 163 -14 L163 -8 H4 Z" fill="#F2F4F8"/>
+      <path d="M4 -20 H163 V-14 H4 Z" fill="#E10600"/>
+      <path d="M4 -14 H163 V-10 H4 Z" fill="#007AC2"/>
+      <path d="M50 -37 C58 -45 72 -47 94 -47 C106 -47 114 -42 124 -35 L52 -34 Z" fill="#1E222D"/>
+      <rect x="70" y="-56" width="28" height="6" rx="2.5" fill="#222530"/>
+      <rect class="flash" x="71" y="-56.5" width="12" height="5.5" rx="2" fill="#FFD400"/>
+      <rect class="flash2" x="85" y="-56.5" width="12" height="5.5" rx="2" fill="#FFFFFF"/>
+    </g>
+    <text x="82" y="-22" font-size="8.5" font-weight="900" fill="#14161C" text-anchor="middle" letter-spacing=".5">PACE CAR</text>
+    ${wheel(36)}${wheel(134)}
   </g>`;
 }
 
-/* ---------- art: Elevated Starter Flagstand + Flagman ---------- */
+/* ---------- art: Elevated Starter Flagstand + Flagman (left side at Start/Finish) ---------- */
 function flagstandArt(flag, waving) {
   const pole = '<path d="M22 -52 V-96" stroke="#9C7A52" stroke-width="3" stroke-linecap="round"/>';
   const cloth = (fill, extra = '') => `<g class="flag"><path d="M23 -96 C36 -101 48 -91 62 -96 L62 -69 C48 -64 36 -74 23 -69 Z" fill="${fill}" ${extra}/></g>`;
@@ -112,7 +117,7 @@ function flagstandArt(flag, waving) {
   else if (flag === 'RED') f = pole + cloth('#E10600');
   else if (flag === 'GREEN') f = pole + cloth('#1FB35A');
 
-  return `<g transform="translate(888 338)">
+  return `<g transform="translate(112 338)">
     <rect x="-4" y="0" width="8" height="145" fill="#464B58"/>
     <rect x="-28" y="-34" width="56" height="36" rx="4" fill="#232631" stroke="#5A6072" stroke-width="2.5"/>
     <rect x="-24" y="-12" width="48" height="10" fill="#FFD400"/>
@@ -209,11 +214,11 @@ function sceneSVG(m) {
     s += `<circle cx="${x}" cy="319" r="4.2" fill="${beaconCol}" class="${beaconCls}"/>`;
   }
 
-  // High-banked Speedway Asphalt + Double-Yellow Apron Line + Checkered Start/Finish
+  // High-banked Speedway Asphalt + Double-Yellow Apron Line + Checkered Start/Finish (left side for right-to-left racing)
   s += `<rect x="0" y="336" width="1000" height="156" fill="url(#prasph)"/>
     <rect x="0" y="405" width="1000" height="4" fill="#000" opacity=".14"/>
     <rect x="0" y="472" width="1000" height="3.5" fill="#FFD400"/><rect x="0" y="479" width="1000" height="3.5" fill="#FFD400"/>
-    <polygon points="782,338 808,338 820,472 794,472" fill="url(#prchk)" opacity=".95"/>`;
+    <polygon points="206,338 232,338 220,472 194,472" fill="url(#prchk)" opacity=".95"/>`;
   if (lit) s += `<ellipse cx="300" cy="422" rx="260" ry="58" fill="url(#prpool)"/><ellipse cx="700" cy="422" rx="260" ry="58" fill="url(#prpool)"/>`;
 
   // Cars (Next Gen stock cars + optional Pace Car)
@@ -223,8 +228,8 @@ function sceneSVG(m) {
   s += `<rect x="0" y="492" width="1000" height="68" fill="${night ? '#1E4430' : dusk ? '#3E6F48' : '#4E9A55'}"/>`;
   for (let i = 0; i < 36; i++) s += `<path d="M${n1(R() * 1000)} ${n1(502 + R() * 52)} l3 -7 l3 7" stroke="${night ? '#2A5A3F' : '#63B06A'}" stroke-width="2" fill="none"/>`;
 
-  // Pit Signboard (left)
-  s += `<g transform="translate(68 548)"><path d="M0 0 V-118" stroke="#8B6A44" stroke-width="5"/>
+  // Pit Signboard (right)
+  s += `<g transform="translate(932 548)"><path d="M0 0 V-118" stroke="#8B6A44" stroke-width="5"/>
     <rect x="-46" y="-176" width="92" height="86" rx="5" fill="#14161C" stroke="#FFD400" stroke-width="3"/>
     ${m.board.map((t, i) => `<text x="0" y="${-150 + i * 25}" font-size="${i === 1 ? 21 : 15}" font-weight="900" fill="${i === 1 ? '#FFD400' : '#F4F4F4'}" text-anchor="middle" font-family="'Courier New',monospace">${esc(t)}</text>`).join('')}</g>`;
 
@@ -405,8 +410,8 @@ background:rgba(255,212,0,.15);color:#FFD866;box-shadow:inset 0 0 0 1px rgba(255
 @keyframes cheer{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}
 @keyframes wave{0%,100%{transform:skewY(0)}50%{transform:skewY(-7deg) scaleX(.93)}}
 @keyframes armwave{0%,100%{transform:rotate(0)}50%{transform:rotate(-16deg)}}
-@keyframes drive{from{transform:translateX(-260px)}to{transform:translateX(1260px)}}
-@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes drive{from{transform:translateX(1260px)}to{transform:translateX(-260px)}}
+@keyframes spin{to{transform:rotate(-360deg)}}
 @keyframes idle{0%,100%{transform:translateY(0)}50%{transform:translateY(-.8px)}}
 @keyframes flash{0%,49%{opacity:1}50%,100%{opacity:.15}}
 @keyframes fall{from{transform:translateY(-40px) rotate(0)}to{transform:translateY(140px) rotate(320deg)}}
@@ -768,10 +773,10 @@ class PitRoadCard extends HTMLElement {
     const stageNum = Number(this._a(c.lap_count, 'stage_number')) || 0;
 
     const parkedCars = (list) => {
-      const slots = [[550, 462, 1.12], [360, 398, 1.0], [185, 462, 1.12]];
+      const slots = [[260, 462, 1.12], [440, 398, 1.0], [620, 462, 1.12]];
       return '<g class="grid">' + [1, 0, 2].filter((i) => list[i]).map((i) => {
         const d = list[i], [x, y, k] = slots[i];
-        return `<g transform="translate(${x} ${y}) scale(${k})">${stockCarArt(d.color, d.num, d.accent, d)}${driverTag(d.tla, d.color, 84, -60)}</g>`;
+        return `<g transform="translate(${x} ${y}) scale(${k})">${stockCarArt(d.color, d.num, d.accent, d)}${driverTag(d.tla, d.color, 82, -60)}</g>`;
       }).join('') + '</g>';
     };
 
@@ -804,8 +809,8 @@ class PitRoadCard extends HTMLElement {
           const drawn = [1, 0, 2].filter((i) => top[i]).map((i) => {
             const d = top[i], [y, k, frac] = lanes[i];
             const delay = -(T * frac);
-            const lines = caution ? '' : '<path d="M-70 -28 h48 M-88 -16 h60 M-58 -6 h38" stroke="#fff" stroke-width="2.2" opacity=".45"/>';
-            return `<g class="racer" style="--t:${T}s;--d:${n1(delay)}s"><g transform="translate(0 ${y}) scale(${k})">${lines}${stockCarArt(d.color, d.num, d.accent)}${driverTag(d.tla, d.color, 84, -60)}</g></g>`;
+            const lines = caution ? '' : '<path d="M180 -28 h48 M174 -16 h62 M186 -6 h40" stroke="#fff" stroke-width="2.2" opacity=".45"/>';
+            return `<g class="racer" style="--t:${T}s;--d:${n1(delay)}s"><g transform="translate(0 ${y}) scale(${k})">${lines}${stockCarArt(d.color, d.num, d.accent)}${driverTag(d.tla, d.color, 82, -60)}</g></g>`;
           });
           cars = drawn.join('');
           if (caution) {

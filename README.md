@@ -39,14 +39,18 @@ An illustrated, real-time **NASCAR Cup Series, Xfinity Series, and Craftsman Tru
 
 ---
 
-## Prerequisites
+## Prerequisites & Live Data Capture Options
 
-Install the companion **[NASCAR Sensor (`nascar-sensor`)](https://github.com/m3rg3d0wn/nascar-sensor)** HACS integration first (zero API keys required — uses public `cf.nascar.com` feeds):
+Install the companion **[NASCAR Sensor (`nascar-sensor`)](https://github.com/m3rg3d0wn/nascar-sensor)** HACS integration first (**zero API keys required**):
 
 1. In Home Assistant, open **HACS → Integrations → ⋮ → Custom repositories**.
 2. Add `https://github.com/m3rg3d0wn/nascar-sensor` as category **Integration** and install it.
 3. Restart Home Assistant, then go to **Settings → Devices & Services → Add Integration → NASCAR Sensor**.
-4. Pick **NASCAR Cup Series** (and optionally add **Xfinity Series** and/or **Craftsman Truck Series** too!).
+4. Pick your series (**Cup**, **Xfinity**, and/or **Craftsman Truck**) and choose your preferred **Live Feed Data Source**:
+   - **Auto *(Recommended)*:** Official `cf.nascar.com` (~1s live flags, stages, cautions & gaps) with automatic fallback to ESPN's public NASCAR API.
+   - **Official NASCAR Live Feed (`cf.nascar.com`):** Direct official NASCAR live telemetry and cacher endpoints.
+   - **ESPN Public NASCAR API (`site.api.espn.com`):** Public alternative for schedules, standings, and live race status if `cf.nascar.com` is blocked on your network.
+   - **Custom JSON Feed / Proxy URL:** Point to any self-hosted `live-feed.json`-compatible proxy, local replay server, or `pynascar` / `rNascar23` relay.
 
 ---
 
